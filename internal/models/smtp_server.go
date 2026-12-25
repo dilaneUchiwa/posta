@@ -44,6 +44,14 @@ const (
 	SMTPStatusInvalid  = "invalid"  // Validation failed (bad credentials, connection error)
 )
 
+// Transport selects the delivery backend a server row drives. Existing rows default
+// to SMTP, so adding these never changes how a current server behaves.
+const (
+	TransportSMTP    = "smtp"    // Classic SMTP dial (default)
+	TransportSES     = "ses"     // AWS SES via the API (SendRawEmail)
+	TransportSandbox = "sandbox" // Captured, never delivered (test inbox)
+)
+
 type SMTPServer struct {
 	ID          uint  `json:"id" gorm:"primaryKey"`
 	UserID      uint  `json:"user_id" gorm:"index;not null"`
@@ -57,6 +65,12 @@ type SMTPServer struct {
 	Username      string         `json:"username"`
 	Password      string         `json:"-"`
 	Encryption    string         `json:"encryption" gorm:"default:none;not null"`
+	// Type selects the delivery backend; empty/smtp keeps the classic SMTP path untouched.
+	Type string `json:"type" gorm:"type:varchar(20);default:smtp;not null;index"`
+	// SES-specific routing, consulted only when Type == ses.
+	SESRegion     string `json:"ses_region"`
+	SESConfigSet  string `json:"ses_config_set"`
+	SESIPPoolName string `json:"ses_ip_pool_name"`
 	MaxRetries    int            `json:"max_retries" gorm:"default:0;not null"`
 	AllowedEmails pq.StringArray `json:"allowed_emails" gorm:"type:text[]"`
 	// Priority follows MX records: a lower value is tried first.
@@ -79,6 +93,18 @@ type SMTPServer struct {
 func (s *SMTPServer) IsEnabled() bool {
 	return s.Status == SMTPStatusEnabled
 }
+
+// TransportKind returns the normalized transport; an empty Type is treated as SMTP so
+// pre-existing rows keep their classic behavior.
+func (s *SMTPServer) TransportKind() string {
+	if s.Type == "" {
+		return TransportSMTP
+	}
+	return s.Type
+}
+
+func (s *SMTPServer) IsSES() bool     { return s.TransportKind() == TransportSES }
+func (s *SMTPServer) IsSandbox() bool { return s.TransportKind() == TransportSandbox }
 
 func (s *SMTPServer) CircuitOpen(now time.Time) bool {
 	return s.CircuitOpenUntil != nil && now.Before(*s.CircuitOpenUntil)
