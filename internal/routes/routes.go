@@ -431,6 +431,8 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 			repositories.NewSubscriptionRepository(db),
 			repositories.NewInvoiceRepository(db),
 			userRepo,
+			repositories.NewPlanRepository(db),
+			repositories.NewUsageRepository(db),
 			cfg.AppWebURL,
 		)
 	}

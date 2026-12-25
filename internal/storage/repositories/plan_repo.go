@@ -169,6 +169,18 @@ func (r *PlanRepository) UnassignAllUsersFromPlan(planID uint) error {
 	return r.db.Model(&models.User{}).Where("plan_id = ?", planID).Update("plan_id", nil).Error
 }
 
+// FindByStripePriceID returns the plan whose stripe_price_id matches, or ErrRecordNotFound.
+func (r *PlanRepository) FindByStripePriceID(priceID string) (*models.Plan, error) {
+	if priceID == "" {
+		return nil, gorm.ErrRecordNotFound
+	}
+	var plan models.Plan
+	if err := r.db.Where("stripe_price_id = ? AND is_active = ?", priceID, true).First(&plan).Error; err != nil {
+		return nil, err
+	}
+	return &plan, nil
+}
+
 func (r *PlanRepository) DB() *gorm.DB {
 	return r.db
 }

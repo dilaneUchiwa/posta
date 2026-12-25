@@ -36,15 +36,18 @@ import (
 // BillingClient is the Stripe surface the handler needs; stubbed in tests.
 type BillingClient interface {
 	CreateCheckoutSession(p billing.CheckoutParams) (string, error)
+	CreatePortalSession(customerID, returnURL string) (string, error)
 	VerifyWebhook(payload []byte, sig string) (stripe.Event, error)
 }
 
 type BillingHandler struct {
-	client   BillingClient
-	subRepo  *repositories.SubscriptionRepository
-	invRepo  *repositories.InvoiceRepository
-	userRepo *repositories.UserRepository
-	appURL   string
+	client    BillingClient
+	subRepo   *repositories.SubscriptionRepository
+	invRepo   *repositories.InvoiceRepository
+	userRepo  *repositories.UserRepository
+	planRepo  *repositories.PlanRepository
+	usageRepo *repositories.UsageRepository
+	appURL    string
 }
 
 func NewBillingHandler(
@@ -52,9 +55,19 @@ func NewBillingHandler(
 	subRepo *repositories.SubscriptionRepository,
 	invRepo *repositories.InvoiceRepository,
 	userRepo *repositories.UserRepository,
+	planRepo *repositories.PlanRepository,
+	usageRepo *repositories.UsageRepository,
 	appURL string,
 ) *BillingHandler {
-	return &BillingHandler{client: client, subRepo: subRepo, invRepo: invRepo, userRepo: userRepo, appURL: appURL}
+	return &BillingHandler{
+		client:    client,
+		subRepo:   subRepo,
+		invRepo:   invRepo,
+		userRepo:  userRepo,
+		planRepo:  planRepo,
+		usageRepo: usageRepo,
+		appURL:    appURL,
+	}
 }
 
 type CheckoutRequest struct {
@@ -120,6 +133,52 @@ func (h *BillingHandler) Invoices(c *okapi.Context, req *ListRequest) error {
 	return paginated(c, invoices, total, page, size)
 }
 
+// Portal opens a Stripe Billing Portal session for the current workspace customer.
+func (h *BillingHandler) Portal(c *okapi.Context) error {
+	scope := getScope(c)
+	sub, err := h.subRepo.FindByWorkspace(scope.WorkspaceID)
+	if err != nil || sub.StripeCustomerID == "" {
+		return c.AbortBadRequest("no active subscription found")
+	}
+	url, err := h.client.CreatePortalSession(sub.StripeCustomerID, h.appURL+"/billing")
+	if err != nil {
+		logger.Error("stripe portal failed", "err", err)
+		return c.AbortInternalServerError("failed to open billing portal")
+	}
+	return ok(c, CheckoutResponse{URL: url})
+}
+
+// Usage returns the current month's send count and the plan limit for the workspace.
+func (h *BillingHandler) Usage(c *okapi.Context) error {
+	scope := getScope(c)
+	sent, err := h.usageRepo.CurrentUsage(scope.WorkspaceID)
+	if err != nil {
+		return c.AbortInternalServerError("failed to read usage")
+	}
+	var limit int
+	if h.planRepo != nil {
+		if p, e := h.planRepo.FindByWorkspaceID(uintOrZero(scope.WorkspaceID)); e == nil {
+			limit = p.MonthlyEmailLimit
+		}
+	}
+	var pct float64
+	if limit > 0 {
+		pct = float64(sent) / float64(limit) * 100
+	}
+	return ok(c, map[string]interface{}{
+		"sent":    sent,
+		"limit":   limit,
+		"percent": pct,
+	})
+}
+
+func uintOrZero(p *uint) uint {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
 // Webhook consumes Stripe events. It is public; trust comes from signature verification.
 func (h *BillingHandler) Webhook(c *okapi.Context) error {
 	payload, err := io.ReadAll(io.LimitReader(c.Request().Body, 1<<20))
@@ -161,6 +220,17 @@ func (h *BillingHandler) onCheckoutCompleted(raw json.RawMessage) {
 	}
 	if s.Subscription != nil {
 		sub.StripeSubscriptionID = s.Subscription.ID
+	}
+	// Auto-assign the DB plan if the price_id is in metadata and we can resolve it.
+	if priceID := s.Metadata["price_id"]; priceID != "" && h.planRepo != nil {
+		if plan, err := h.planRepo.FindByStripePriceID(priceID); err == nil {
+			sub.PlanID = &plan.ID
+			if wsID != nil {
+				if err := h.planRepo.AssignToWorkspace(*wsID, plan.ID); err != nil {
+					logger.Error("stripe: assign plan to workspace", "err", err)
+				}
+			}
+		}
 	}
 	if err := h.subRepo.Upsert(sub); err != nil {
 		logger.Error("stripe: upsert subscription", "err", err)

@@ -27,9 +27,19 @@ export interface Invoice {
   created_at: string
 }
 
+export interface Usage {
+  sent: number
+  limit: number
+  percent: number
+}
+
 export const billingApi = {
   subscription() {
     return api.get<ApiResponse<Subscription | null>>('/workspaces/current/billing/subscription')
+  },
+
+  usage() {
+    return api.get<ApiResponse<Usage>>('/workspaces/current/billing/usage')
   },
 
   invoices(page = 0, size = 20) {
@@ -42,5 +52,9 @@ export const billingApi = {
     return api.post<ApiResponse<CheckoutResult>>('/workspaces/current/billing/checkout', {
       price_id: priceId,
     })
+  },
+
+  portal() {
+    return api.post<ApiResponse<CheckoutResult>>('/workspaces/current/billing/portal', {})
   },
 }

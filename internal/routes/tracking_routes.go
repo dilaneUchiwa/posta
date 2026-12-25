@@ -205,6 +205,20 @@ func (r *Router) billingRoutes() []okapi.RouteDefinition {
 		},
 		{
 			Method:  http.MethodGet,
+			Path:    "/usage",
+			Handler: r.h.billing.Usage,
+			Group:   wsGroup,
+			Summary: "Current month email usage vs plan limit",
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/portal",
+			Handler: r.h.billing.Portal,
+			Group:   wsGroup,
+			Summary: "Open Stripe Billing Portal",
+		},
+		{
+			Method:  http.MethodGet,
 			Path:    "/invoices",
 			Handler: okapi.H(r.h.billing.Invoices),
 			Group:   wsGroup,

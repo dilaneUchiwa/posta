@@ -43,6 +43,8 @@ type Plan struct {
 	EmailLogRetentionDays    int       `json:"email_log_retention_days" gorm:"default:0"`
 	// MonthlyEmailLimit caps outbound sends per billing period; 0 is unlimited.
 	MonthlyEmailLimit        int       `json:"monthly_email_limit" gorm:"default:0"`
+	// StripePriceID links this plan to a Stripe Price so the webhook can auto-assign it.
+	StripePriceID            string    `json:"stripe_price_id" gorm:"index"`
 	CreatedAt                time.Time `json:"created_at"`
 	UpdatedAt                time.Time `json:"updated_at"`
 }

@@ -23,6 +23,7 @@ package billing
 
 import (
 	"github.com/stripe/stripe-go/v82"
+	bpsession "github.com/stripe/stripe-go/v82/billingportal/session"
 	"github.com/stripe/stripe-go/v82/checkout/session"
 	"github.com/stripe/stripe-go/v82/webhook"
 )
@@ -62,7 +63,11 @@ func (c *Client) CreateCheckoutSession(p CheckoutParams) (string, error) {
 		},
 	}
 	if p.WorkspaceID != "" || p.UserID != "" {
-		meta := map[string]string{"workspace_id": p.WorkspaceID, "user_id": p.UserID}
+		meta := map[string]string{
+			"workspace_id": p.WorkspaceID,
+			"user_id":      p.UserID,
+			"price_id":     p.PriceID,
+		}
 		params.Metadata = meta
 		params.SubscriptionData = &stripe.CheckoutSessionSubscriptionDataParams{Metadata: meta}
 	}
@@ -71,6 +76,34 @@ func (c *Client) CreateCheckoutSession(p CheckoutParams) (string, error) {
 		return "", err
 	}
 	return s.URL, nil
+}
+
+// CreatePortalSession opens a Stripe Billing Portal for an existing customer and
+// returns the redirect URL. The customer must have an active Stripe customer ID.
+func (c *Client) CreatePortalSession(customerID, returnURL string) (string, error) {
+	params := &stripe.BillingPortalSessionParams{
+		Customer:  stripe.String(customerID),
+		ReturnURL: stripe.String(returnURL),
+	}
+	s, err := bpsession.New(params)
+	if err != nil {
+		return "", err
+	}
+	return s.URL, nil
+}
+
+// PriceID extracts the first Price ID from a checkout session's line items.
+// It returns an empty string when no line items are present.
+func PriceID(s *stripe.CheckoutSession) string {
+	if s.LineItems == nil {
+		return ""
+	}
+	for _, li := range s.LineItems.Data {
+		if li.Price != nil {
+			return li.Price.ID
+		}
+	}
+	return ""
 }
 
 // VerifyWebhook validates the Stripe signature and returns the decoded event.
