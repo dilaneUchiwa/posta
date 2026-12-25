@@ -294,6 +294,15 @@ const workspaceNavSections: NavSection[] = [
     title: 'Deliverability',
     items: [
       { name: 'Bounces & Suppressions', path: '/bounces', icon: 'alert-triangle' },
+      { name: 'Deliverability', path: '/deliverability', icon: 'shield-check' },
+      { name: 'Testing Inbox', path: '/testing-inbox', icon: 'inbox' },
+    ],
+  },
+  {
+    id: 'billing',
+    title: 'Billing',
+    items: [
+      { name: 'Plans & Billing', path: '/billing', icon: 'credit-card' },
     ],
   },
   {
