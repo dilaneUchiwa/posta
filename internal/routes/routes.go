@@ -51,6 +51,7 @@ import (
 	"github.com/goposta/posta/internal/services/sesidentity"
 	sessionpkg "github.com/goposta/posta/internal/services/session"
 	"github.com/goposta/posta/internal/services/settings"
+	"github.com/goposta/posta/internal/services/rspamd"
 	"github.com/goposta/posta/internal/services/smtprelay"
 	"github.com/goposta/posta/internal/services/tracking"
 	"github.com/goposta/posta/internal/services/updatecheck"
@@ -411,12 +412,18 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		domainRepo, suppressionRepo, subscriberRepo,
 		cfg.AutoSuppressOnReject, cfg.SESSNSVerifySignature, cfg.SESSNSTopicPrefix,
 	)
+	r.h.snsIngest.SetEmailRepo(emailRepo)
+	r.h.snsIngest.SetDispatcher(dispatcher)
 
 	// Sandbox testing inbox: register the capture backend once, process-wide, so any
 	// sandbox-typed server routes to it via the Dispatcher.
 	sandboxRepo := repositories.NewSandboxRepository(db)
 	r.h.sandbox = handlers.NewSandboxHandler(sandboxRepo)
-	email.SetSandboxTransport(email.NewSandboxSender(sandboxRepo))
+	sandboxSender := email.NewSandboxSender(sandboxRepo)
+	if cfg.RspamdURL != "" {
+		sandboxSender.WithScorer(rspamd.New(cfg.RspamdURL))
+	}
+	email.SetSandboxTransport(sandboxSender)
 
 	r.h.deliverability = handlers.NewDeliverabilityHandler(
 		repositories.NewUsageRepository(db),

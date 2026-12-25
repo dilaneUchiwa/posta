@@ -65,6 +65,10 @@ var registry = []Step{
 		ID:    "2026-12-25-greeze-plans",
 		Apply: applyGreeZePlans,
 	},
+	{
+		ID:    "2026-12-25-ses-message-id",
+		Apply: applySESMessageID,
+	},
 }
 
 func Registry() []Step {

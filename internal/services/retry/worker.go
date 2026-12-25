@@ -213,8 +213,13 @@ func (w *Worker) retryEmail(em *models.Email) {
 		logger.Debug("retry worker: no SMTP server for sender", "id", em.ID, "error", err)
 		return
 	}
+	var sesMessageID string
 	used, err := email.SendWithFailover(w.smtpRepo, candidates, func(srv *models.SMTPServer) error {
-		return w.sender.Send(srv, em.Sender, em.Recipients, em.Subject, em.HTMLBody, em.TextBody, nil, nil, em.ListUnsubscribeURL, em.ListUnsubscribeMailto, em.ListUnsubscribePost)
+		id, sendErr := w.sender.Send(srv, em.Sender, em.Recipients, em.Subject, em.HTMLBody, em.TextBody, nil, nil, em.ListUnsubscribeURL, em.ListUnsubscribeMailto, em.ListUnsubscribePost)
+		if sendErr == nil && id != "" {
+			sesMessageID = id
+		}
+		return sendErr
 	})
 	if errors.Is(err, email.ErrSMTPUnavailable) {
 		return
@@ -238,6 +243,9 @@ func (w *Worker) retryEmail(em *models.Email) {
 	em.Status = models.EmailStatusSent
 	em.SentAt = &now
 	em.ErrorMessage = ""
+	if sesMessageID != "" {
+		em.SESMessageID = sesMessageID
+	}
 	_ = w.emailRepo.Update(em)
 	w.dispatcher.Dispatch(em.UserID, em.WorkspaceID, "email.sent", em.UUID, em.Sender)
 	logger.Info("retry worker: email sent successfully", "id", em.ID, "attempt", em.RetryCount)

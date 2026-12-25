@@ -85,13 +85,13 @@ func (s *SESSender) clientFor(region string) (sesAPI, error) {
 
 func (s *SESSender) Send(server *models.SMTPServer, from string, to []string, subject, htmlBody, textBody string,
 	attachments []models.Attachment, headers map[string]string,
-	listUnsubscribeURL, listUnsubscribeMailto string, listUnsubscribePost bool) error {
+	listUnsubscribeURL, listUnsubscribeMailto string, listUnsubscribePost bool) (string, error) {
 	if server == nil {
-		return errors.New("SES send: nil server")
+		return "", errors.New("SES send: nil server")
 	}
 	client, err := s.clientFor(server.SESRegion)
 	if err != nil {
-		return fmt.Errorf("SES config for region %q: %w", server.SESRegion, err)
+		return "", fmt.Errorf("SES config for region %q: %w", server.SESRegion, err)
 	}
 
 	msg := buildMessage(from, to, subject, htmlBody, textBody, attachments, headers, listUnsubscribeURL, listUnsubscribeMailto, listUnsubscribePost)
@@ -108,10 +108,15 @@ func (s *SESSender) Send(server *models.SMTPServer, from string, to []string, su
 	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
 	defer cancel()
 
-	if _, err := client.SendEmail(ctx, in); err != nil {
-		return mapSESError(err, to)
+	out, err := client.SendEmail(ctx, in)
+	if err != nil {
+		return "", mapSESError(err, to)
 	}
-	return nil
+	msgID := ""
+	if out != nil && out.MessageId != nil {
+		msgID = *out.MessageId
+	}
+	return msgID, nil
 }
 
 // mapSESError turns an SES failure into the shared *SendError so the worker's failover,

@@ -100,6 +100,10 @@ type Config struct {
 	// SESRegion is the AWS region used for identity provisioning and status checks.
 	SESRegion string
 
+	// RspamdURL, when set, enables spam scoring of sandbox messages via rspamd's /checkv2 API.
+	// Example: http://localhost:11333
+	RspamdURL string
+
 	// BillingEnabled turns on Stripe billing (checkout + webhooks).
 	BillingEnabled bool
 	// StripeSecretKey authenticates Stripe API calls; never log it.
@@ -328,6 +332,7 @@ func New() *Config {
 		SESSNSTopicPrefix:     goutils.Env("POSTA_SES_SNS_TOPIC_PREFIX", ""),
 		SESEnabled:            goutils.EnvBool("POSTA_SES_ENABLED", false),
 		SESRegion:             goutils.Env("POSTA_SES_REGION", ""),
+		RspamdURL:             goutils.Env("POSTA_RSPAMD_URL", ""),
 		BillingEnabled:        goutils.EnvBool("POSTA_BILLING_ENABLED", false),
 		StripeSecretKey:       goutils.Env("POSTA_STRIPE_SECRET_KEY", ""),
 		StripeWebhookSecret:   goutils.Env("POSTA_STRIPE_WEBHOOK_SECRET", ""),

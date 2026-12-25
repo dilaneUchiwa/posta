@@ -27,6 +27,7 @@ import (
 
 	"github.com/goposta/posta/internal/models"
 	"github.com/goposta/posta/internal/services/sesevents"
+	"github.com/goposta/posta/internal/services/webhook"
 	"github.com/goposta/posta/internal/storage/repositories"
 	"github.com/jkaninda/logger"
 	"github.com/jkaninda/okapi"
@@ -44,6 +45,8 @@ type SNSIngestHandler struct {
 	domainRepo      *repositories.DomainRepository
 	suppressionRepo *repositories.SuppressionRepository
 	subscriberRepo  *repositories.SubscriberRepository
+	emailRepo       *repositories.EmailRepository
+	dispatcher      *webhook.Dispatcher
 	verifier        snsVerifier
 	httpClient      *http.Client
 	autoSuppress    bool
@@ -69,6 +72,13 @@ func NewSNSIngestHandler(
 		topicPrefix:     topicPrefix,
 	}
 }
+
+// SetEmailRepo enables SES message ID → email record correlation so bounce/complaint events
+// can fire customer webhooks.
+func (h *SNSIngestHandler) SetEmailRepo(r *repositories.EmailRepository) { h.emailRepo = r }
+
+// SetDispatcher enables customer webhook dispatch on bounce/complaint events.
+func (h *SNSIngestHandler) SetDispatcher(d *webhook.Dispatcher) { h.dispatcher = d }
 
 type snsIngestResponse struct {
 	Processed bool   `json:"processed"`
@@ -152,8 +162,10 @@ func (h *SNSIngestHandler) applyEvent(ev *sesevents.Event) string {
 
 	kind := models.SuppressionKindBounce
 	status := models.SubscriberStatusBounced
+	webhookEvent := "email.bounced"
 	if ev.Kind == sesevents.KindComplaint {
 		kind = models.SuppressionKindComplaint
+		webhookEvent = "email.complained"
 	}
 
 	for _, rcpt := range ev.Recipients {
@@ -170,6 +182,14 @@ func (h *SNSIngestHandler) applyEvent(ev *sesevents.Event) string {
 		})
 		h.markSubscriberBounced(scope, rcpt, status)
 	}
+
+	// If we can correlate the event to a specific sent email, fire the customer webhook.
+	if ev.MessageID != "" && h.emailRepo != nil && h.dispatcher != nil {
+		if em, err := h.emailRepo.FindBySESMessageID(ev.MessageID); err == nil {
+			h.dispatcher.Dispatch(em.UserID, em.WorkspaceID, webhookEvent, em.UUID, em.Sender)
+		}
+	}
+
 	logger.Info("sns ingest: suppressed recipients", "kind", ev.Kind, "count", len(ev.Recipients))
 	return "suppressed"
 }

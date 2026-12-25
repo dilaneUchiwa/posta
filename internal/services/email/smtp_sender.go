@@ -209,7 +209,7 @@ func offers(mechanisms []string, name string) bool {
 	return slices.ContainsFunc(mechanisms, func(m string) bool { return strings.EqualFold(m, name) })
 }
 
-func (s *SMTPSender) Send(server *models.SMTPServer, from string, to []string, subject, htmlBody, textBody string, attachments []models.Attachment, headers map[string]string, listUnsubscribeURL, listUnsubscribeMailto string, listUnsubscribePost bool) error {
+func (s *SMTPSender) Send(server *models.SMTPServer, from string, to []string, subject, htmlBody, textBody string, attachments []models.Attachment, headers map[string]string, listUnsubscribeURL, listUnsubscribeMailto string, listUnsubscribePost bool) (string, error) {
 	addr := fmt.Sprintf("%s:%d", server.Host, server.Port)
 
 	var auth smtp.Auth
@@ -224,11 +224,11 @@ func (s *SMTPSender) Send(server *models.SMTPServer, from string, to []string, s
 
 	switch server.Encryption {
 	case models.EncryptionSSL:
-		return sendWithImplicitTLS(dialerFor(server), addr, auth, server.Host, envelopeFrom, to, msg)
+		return "", sendWithImplicitTLS(dialerFor(server), addr, auth, server.Host, envelopeFrom, to, msg)
 	case models.EncryptionSTARTTLS:
-		return sendWithSTARTTLS(dialerFor(server), addr, auth, server.Host, envelopeFrom, to, msg)
+		return "", sendWithSTARTTLS(dialerFor(server), addr, auth, server.Host, envelopeFrom, to, msg)
 	default:
-		return sendPlain(dialerFor(server), addr, auth, server.Host, envelopeFrom, to, msg)
+		return "", sendPlain(dialerFor(server), addr, auth, server.Host, envelopeFrom, to, msg)
 	}
 }
 

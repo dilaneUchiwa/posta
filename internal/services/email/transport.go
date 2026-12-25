@@ -39,17 +39,16 @@ func SetSandboxTransport(t Transport) { defaultSandbox = t }
 type errTransport struct{ msg string }
 
 func (e errTransport) Send(*models.SMTPServer, string, []string, string, string, string,
-	[]models.Attachment, map[string]string, string, string, bool) error {
-	return fmt.Errorf("%s", e.msg)
+	[]models.Attachment, map[string]string, string, string, bool) (string, error) {
+	return "", fmt.Errorf("%s", e.msg)
 }
 
 // Transport is the single send contract shared by every delivery backend (SMTP, SES,
-// sandbox). Its signature is identical to SMTPSender.Send so the existing sender already
-// satisfies it, and every call site keeps the same call shape.
+// sandbox). Send returns the backend message ID (non-empty only for SES) and any error.
 type Transport interface {
 	Send(server *models.SMTPServer, from string, to []string, subject, htmlBody, textBody string,
 		attachments []models.Attachment, headers map[string]string,
-		listUnsubscribeURL, listUnsubscribeMailto string, listUnsubscribePost bool) error
+		listUnsubscribeURL, listUnsubscribeMailto string, listUnsubscribePost bool) (string, error)
 }
 
 // Compile-time guarantee that the classic sender honors the contract.
@@ -94,7 +93,7 @@ func (d *Dispatcher) transportFor(server *models.SMTPServer) Transport {
 
 func (d *Dispatcher) Send(server *models.SMTPServer, from string, to []string, subject, htmlBody, textBody string,
 	attachments []models.Attachment, headers map[string]string,
-	listUnsubscribeURL, listUnsubscribeMailto string, listUnsubscribePost bool) error {
+	listUnsubscribeURL, listUnsubscribeMailto string, listUnsubscribePost bool) (string, error) {
 	return d.transportFor(server).Send(server, from, to, subject, htmlBody, textBody,
 		attachments, headers, listUnsubscribeURL, listUnsubscribeMailto, listUnsubscribePost)
 }

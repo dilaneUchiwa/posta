@@ -53,7 +53,7 @@ func (s *SandboxSender) WithScorer(scorer SpamScorer) *SandboxSender {
 
 func (s *SandboxSender) Send(server *models.SMTPServer, from string, to []string, subject, htmlBody, textBody string,
 	attachments []models.Attachment, headers map[string]string,
-	listUnsubscribeURL, listUnsubscribeMailto string, listUnsubscribePost bool) error {
+	listUnsubscribeURL, listUnsubscribeMailto string, listUnsubscribePost bool) (string, error) {
 	raw := buildMessage(from, to, subject, htmlBody, textBody, attachments, headers, listUnsubscribeURL, listUnsubscribeMailto, listUnsubscribePost)
 
 	score := -1.0
@@ -76,5 +76,5 @@ func (s *SandboxSender) Send(server *models.SMTPServer, from string, to []string
 		msg.UserID = server.UserID
 		msg.WorkspaceID = server.WorkspaceID
 	}
-	return s.store.Save(msg)
+	return "", s.store.Save(msg)
 }

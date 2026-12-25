@@ -38,7 +38,7 @@ func TestSandboxSenderCaptures(t *testing.T) {
 	ws := uint(42)
 	server := &models.SMTPServer{Type: models.TransportSandbox, UserID: 7, WorkspaceID: &ws}
 
-	err := s.Send(server, "from@greeze.io", []string{"to@example.com"}, "Subj", "<b>hi</b>", "hi", nil, nil, "", "", false)
+	_, err := s.Send(server, "from@greeze.io", []string{"to@example.com"}, "Subj", "<b>hi</b>", "hi", nil, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}
@@ -57,12 +57,12 @@ func TestSandboxSenderCaptures(t *testing.T) {
 func TestDispatcherSandboxFailsClosedWhenUnconfigured(t *testing.T) {
 	// No sandbox backend registered: a sandbox server must error, never fall back to SMTP.
 	defaultSandbox = nil
-	smtpStub := transportFunc(func(*models.SMTPServer, string, []string, string, string, string, []models.Attachment, map[string]string, string, string, bool) error {
+	smtpStub := transportFunc(func(*models.SMTPServer, string, []string, string, string, string, []models.Attachment, map[string]string, string, string, bool) (string, error) {
 		t.Fatal("SMTP must not be used for a sandbox server")
-		return nil
+		return "", nil
 	})
 	d := NewDispatcher(smtpStub, nil, nil)
-	err := d.Send(&models.SMTPServer{Type: models.TransportSandbox}, "f@g.io", []string{"t@e.com"}, "s", "h", "t", nil, nil, "", "", false)
+	_, err := d.Send(&models.SMTPServer{Type: models.TransportSandbox}, "f@g.io", []string{"t@e.com"}, "s", "h", "t", nil, nil, "", "", false)
 	if err == nil {
 		t.Fatal("expected error for unconfigured sandbox transport")
 	}
@@ -74,7 +74,7 @@ func TestDispatcherUsesRegisteredSandbox(t *testing.T) {
 	defer SetSandboxTransport(nil)
 
 	d := NewDispatcher(NewSMTPSender(), nil, nil)
-	if err := d.Send(&models.SMTPServer{Type: models.TransportSandbox}, "f@g.io", []string{"t@e.com"}, "s", "h", "t", nil, nil, "", "", false); err != nil {
+	if _, err := d.Send(&models.SMTPServer{Type: models.TransportSandbox}, "f@g.io", []string{"t@e.com"}, "s", "h", "t", nil, nil, "", "", false); err != nil {
 		t.Fatalf("send: %v", err)
 	}
 	if len(store.saved) != 1 {

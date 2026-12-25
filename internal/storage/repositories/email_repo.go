@@ -252,6 +252,16 @@ func (r *EmailRepository) ScrubBodiesOlderThan(before time.Time) (int64, error) 
 	return result.RowsAffected, result.Error
 }
 
+// FindBySESMessageID looks up an email record by the SES message ID returned at send time.
+// Used to correlate SNS bounce/complaint events with the originating email.
+func (r *EmailRepository) FindBySESMessageID(sesMessageID string) (*models.Email, error) {
+	var em models.Email
+	if err := r.db.Where("ses_message_id = ?", sesMessageID).First(&em).Error; err != nil {
+		return nil, err
+	}
+	return &em, nil
+}
+
 // ScrubAttachmentsOlderThan clears metadata but keeps the record; the caller deletes the blobs.
 func (r *EmailRepository) ScrubAttachmentsOlderThan(before time.Time) (int64, error) {
 	result := r.db.Model(&models.Email{}).

@@ -829,8 +829,13 @@ func (s *Service) sendSync(em *models.Email, userID uint, workspaceID *uint, req
 		return nil, errors.New(msg)
 	}
 
+	var sesMsgID string
 	smtpServer, err := SendWithFailover(s.smtpRepo, candidates, func(srv *models.SMTPServer) error {
-		return s.sender.Send(srv, req.From, req.To, req.Subject, req.HTML, req.Text, req.Attachments, req.Headers, em.ListUnsubscribeURL, em.ListUnsubscribeMailto, em.ListUnsubscribePost)
+		id, sendErr := s.sender.Send(srv, req.From, req.To, req.Subject, req.HTML, req.Text, req.Attachments, req.Headers, em.ListUnsubscribeURL, em.ListUnsubscribeMailto, em.ListUnsubscribePost)
+		if sendErr == nil && id != "" {
+			sesMsgID = id
+		}
+		return sendErr
 	})
 	if smtpServer != nil {
 		em.SMTPHostname = smtpServer.Host
@@ -853,6 +858,9 @@ func (s *Service) sendSync(em *models.Email, userID uint, workspaceID *uint, req
 	now := time.Now()
 	em.Status = models.EmailStatusSent
 	em.SentAt = &now
+	if sesMsgID != "" {
+		em.SESMessageID = sesMsgID
+	}
 	_ = s.emailRepo.Update(em)
 	s.dispatcher.Dispatch(userID, workspaceID, "email.sent", em.UUID, req.From)
 	if s.onSent != nil {

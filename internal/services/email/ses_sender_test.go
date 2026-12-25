@@ -40,7 +40,8 @@ func (s *stubSES) SendEmail(_ context.Context, in *sesv2.SendEmailInput, _ ...fu
 	if s.err != nil {
 		return nil, s.err
 	}
-	return &sesv2.SendEmailOutput{}, nil
+	msgID := "stub-message-id"
+	return &sesv2.SendEmailOutput{MessageId: &msgID}, nil
 }
 
 func newStubbedSES(stub *stubSES) *SESSender {
@@ -54,9 +55,12 @@ func TestSESSenderSendsRawWithConfigSet(t *testing.T) {
 	sender := newStubbedSES(stub)
 	server := &models.SMTPServer{Type: models.TransportSES, SESRegion: "eu-west-1", SESConfigSet: "greeze-set"}
 
-	err := sender.Send(server, "from@greeze.io", []string{"to@example.com"}, "Hi", "<b>hi</b>", "hi", nil, nil, "", "", false)
+	msgID, err := sender.Send(server, "from@greeze.io", []string{"to@example.com"}, "Hi", "<b>hi</b>", "hi", nil, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if msgID != "stub-message-id" {
+		t.Fatalf("expected stub-message-id, got %q", msgID)
 	}
 	if stub.in == nil || stub.in.Content == nil || stub.in.Content.Raw == nil || len(stub.in.Content.Raw.Data) == 0 {
 		t.Fatal("expected raw MIME content to be sent")
@@ -74,7 +78,7 @@ func TestSESSenderMapsPermanentRejection(t *testing.T) {
 	sender := newStubbedSES(stub)
 	server := &models.SMTPServer{Type: models.TransportSES}
 
-	err := sender.Send(server, "from@greeze.io", []string{"to@example.com"}, "s", "h", "t", nil, nil, "", "", false)
+	_, err := sender.Send(server, "from@greeze.io", []string{"to@example.com"}, "s", "h", "t", nil, nil, "", "", false)
 	var se *SendError
 	if !errors.As(err, &se) {
 		t.Fatalf("expected *SendError, got %T", err)
@@ -88,14 +92,14 @@ func TestDispatcherRoutesByType(t *testing.T) {
 	stub := &stubSES{}
 	ses := newStubbedSES(stub)
 	smtpCalled := false
-	smtpStub := transportFunc(func(*models.SMTPServer, string, []string, string, string, string, []models.Attachment, map[string]string, string, string, bool) error {
+	smtpStub := transportFunc(func(*models.SMTPServer, string, []string, string, string, string, []models.Attachment, map[string]string, string, string, bool) (string, error) {
 		smtpCalled = true
-		return nil
+		return "", nil
 	})
 	d := NewDispatcher(smtpStub, ses, nil)
 
 	// SES-typed server routes to SES.
-	_ = d.Send(&models.SMTPServer{Type: models.TransportSES}, "f@g.io", []string{"t@e.com"}, "s", "h", "t", nil, nil, "", "", false)
+	_, _ = d.Send(&models.SMTPServer{Type: models.TransportSES}, "f@g.io", []string{"t@e.com"}, "s", "h", "t", nil, nil, "", "", false)
 	if stub.in == nil {
 		t.Fatal("expected SES backend to receive the send")
 	}
@@ -104,16 +108,16 @@ func TestDispatcherRoutesByType(t *testing.T) {
 	}
 
 	// Default/empty type routes to SMTP.
-	_ = d.Send(&models.SMTPServer{}, "f@g.io", []string{"t@e.com"}, "s", "h", "t", nil, nil, "", "", false)
+	_, _ = d.Send(&models.SMTPServer{}, "f@g.io", []string{"t@e.com"}, "s", "h", "t", nil, nil, "", "", false)
 	if !smtpCalled {
 		t.Fatal("expected SMTP backend for a default server")
 	}
 }
 
 // transportFunc adapts a function to the Transport interface for tests.
-type transportFunc func(*models.SMTPServer, string, []string, string, string, string, []models.Attachment, map[string]string, string, string, bool) error
+type transportFunc func(*models.SMTPServer, string, []string, string, string, string, []models.Attachment, map[string]string, string, string, bool) (string, error)
 
 func (f transportFunc) Send(server *models.SMTPServer, from string, to []string, subject, htmlBody, textBody string,
-	attachments []models.Attachment, headers map[string]string, listUnsubscribeURL, listUnsubscribeMailto string, listUnsubscribePost bool) error {
+	attachments []models.Attachment, headers map[string]string, listUnsubscribeURL, listUnsubscribeMailto string, listUnsubscribePost bool) (string, error) {
 	return f(server, from, to, subject, htmlBody, textBody, attachments, headers, listUnsubscribeURL, listUnsubscribeMailto, listUnsubscribePost)
 }

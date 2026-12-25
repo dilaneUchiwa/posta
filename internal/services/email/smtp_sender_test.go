@@ -377,7 +377,7 @@ func TestSendSucceedsWhenQuitFailsAfterAcceptedData(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			port, delivered := fakeSMTP(t, "250 queued", quit)
-			err := NewSMTPSender().Send(&models.SMTPServer{Host: "127.0.0.1", Port: port, Encryption: models.EncryptionNone},
+			_, err := NewSMTPSender().Send(&models.SMTPServer{Host: "127.0.0.1", Port: port, Encryption: models.EncryptionNone},
 				"a@test.local", []string{"b@test.local"}, "s", "", "hi", nil, nil, "", "", false)
 			if err != nil {
 				t.Fatalf("send reported %v after the server accepted the message", err)
@@ -391,7 +391,7 @@ func TestSendSucceedsWhenQuitFailsAfterAcceptedData(t *testing.T) {
 
 func TestSendFailsWhenDataRejected(t *testing.T) {
 	port, delivered := fakeSMTP(t, "554 rejected", "221 bye")
-	err := NewSMTPSender().Send(&models.SMTPServer{Host: "127.0.0.1", Port: port, Encryption: models.EncryptionNone},
+	_, err := NewSMTPSender().Send(&models.SMTPServer{Host: "127.0.0.1", Port: port, Encryption: models.EncryptionNone},
 		"a@test.local", []string{"b@test.local"}, "s", "", "hi", nil, nil, "", "", false)
 	var se *SendError
 	if !errors.As(err, &se) || se.Stage != "DATA" || se.Code != 554 {

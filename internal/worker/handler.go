@@ -278,8 +278,13 @@ func (h *EmailSendHandler) ProcessTask(ctx context.Context, t *asynq.Task) error
 		h.stamper.Sign(headers, em, recipients, em.Subject)
 	}
 
+	var sesMessageID string
 	send := func(srv *models.SMTPServer) error {
-		return h.sender.Send(srv, em.Sender, recipients, em.Subject, em.HTMLBody, em.TextBody, attachments, headers, em.ListUnsubscribeURL, em.ListUnsubscribeMailto, em.ListUnsubscribePost)
+		id, err := h.sender.Send(srv, em.Sender, recipients, em.Subject, em.HTMLBody, em.TextBody, attachments, headers, em.ListUnsubscribeURL, em.ListUnsubscribeMailto, em.ListUnsubscribePost)
+		if err == nil && id != "" {
+			sesMessageID = id
+		}
+		return err
 	}
 	var sendErr error
 	if len(candidates) > 0 {
@@ -344,6 +349,9 @@ func (h *EmailSendHandler) ProcessTask(ctx context.Context, t *asynq.Task) error
 	em.Status = models.EmailStatusSent
 	em.SentAt = &now
 	em.ErrorMessage = ""
+	if sesMessageID != "" {
+		em.SESMessageID = sesMessageID
+	}
 	_ = h.emailRepo.Update(em)
 	if sharedServerID != 0 && h.serverRepo != nil {
 		go h.serverRepo.IncrementSentCount(sharedServerID)

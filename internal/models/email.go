@@ -66,6 +66,8 @@ type Email struct {
 	SMTPHostname string `json:"smtp_hostname,omitempty"`
 	// SMTPServerID has no foreign key so the email log outlives a deleted server; shared operator servers leave it nil.
 	SMTPServerID *uint `json:"smtp_server_id,omitempty" gorm:"index"`
+	// SESMessageID is the identifier returned by SES after a successful send; used to correlate SNS bounce/complaint events.
+	SESMessageID string `json:"ses_message_id,omitempty" gorm:"index;size:256"`
 
 	User   User   `json:"-" gorm:"foreignKey:UserID"`
 	APIKey APIKey `json:"-" gorm:"foreignKey:APIKeyID;constraint:OnDelete:SET NULL"`
