@@ -32,6 +32,7 @@ import (
 	"github.com/goposta/posta/internal/models"
 	"github.com/goposta/posta/internal/services/audit"
 	"github.com/goposta/posta/internal/services/auth"
+	"github.com/goposta/posta/internal/services/billing"
 	"github.com/goposta/posta/internal/services/cache"
 	"github.com/goposta/posta/internal/services/chat"
 	"github.com/goposta/posta/internal/services/directory"
@@ -139,6 +140,7 @@ type routerHandlers struct {
 	bounceWebhook    *handlers.BounceWebhookHandler
 	snsIngest        *handlers.SNSIngestHandler
 	sandbox          *handlers.SandboxHandler
+	billing          *handlers.BillingHandler
 	workspaceData    *handlers.WorkspaceDataHandler
 	plan             *handlers.PlanHandler
 	inbound          *handlers.InboundHandler
@@ -415,6 +417,17 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	r.h.sandbox = handlers.NewSandboxHandler(sandboxRepo)
 	email.SetSandboxTransport(email.NewSandboxSender(sandboxRepo))
 
+	if cfg.BillingEnabled && cfg.StripeSecretKey != "" {
+		billingClient := billing.New(cfg.StripeSecretKey, cfg.StripeWebhookSecret)
+		r.h.billing = handlers.NewBillingHandler(
+			billingClient,
+			repositories.NewSubscriptionRepository(db),
+			repositories.NewInvoiceRepository(db),
+			userRepo,
+			cfg.AppWebURL,
+		)
+	}
+
 	if cfg.InboundEnabled {
 		inboundEmailRepo := repositories.NewInboundEmailRepository(db)
 		inboundSvc := inbound.NewService(
@@ -658,6 +671,9 @@ func (r *Router) registerRoutes() {
 	r.app.Register(r.bounceWebhookRoutes()...)
 	r.app.Register(r.snsIngestRoutes()...)
 	r.app.Register(r.sandboxRoutes()...)
+	if r.h.billing != nil {
+		r.app.Register(r.billingRoutes()...)
+	}
 	if r.cfg.InboundEnabled && r.h.inbound != nil {
 		r.app.Register(r.inboundWebhookRoutes()...)
 		r.app.Register(r.inboundWorkspaceRoutes()...)

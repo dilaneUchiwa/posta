@@ -181,6 +181,39 @@ func (r *Router) sandboxRoutes() []okapi.RouteDefinition {
 	}
 }
 
+// billingRoutes exposes Stripe checkout (workspace-authenticated) and the public Stripe
+// webhook. Registered only when billing is enabled.
+func (r *Router) billingRoutes() []okapi.RouteDefinition {
+	wsGroup := r.v1.Group("/workspaces/current/billing", r.mw.auth, r.mw.workspace).WithTagInfo(okapi.GroupTag{
+		Name:        "Billing",
+		Description: "Subscription checkout and invoices for the active workspace.",
+	})
+	wsGroup.WithBearerAuth()
+
+	webhookGroup := r.v1.Group("/webhooks").WithTagInfo(okapi.GroupTag{
+		Name:        "Webhooks",
+		Description: "Stripe billing webhook. Public; authenticated by Stripe signature.",
+	})
+
+	return []okapi.RouteDefinition{
+		{
+			Method:  http.MethodPost,
+			Path:    "/checkout",
+			Handler: okapi.H(r.h.billing.Checkout),
+			Group:   wsGroup,
+			Summary: "Start a subscription checkout",
+			Request: &handlers.CheckoutRequest{},
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/stripe",
+			Handler: r.h.billing.Webhook,
+			Group:   webhookGroup,
+			Summary: "Stripe billing webhook",
+		},
+	}
+}
+
 func (r *Router) trackingAnalyticsRoutes() []okapi.RouteDefinition {
 	wsGroup := r.v1.Group("/workspaces/current", r.mw.auth, r.mw.workspace).WithTagInfo(okapi.GroupTag{
 		Name:        tagCampaigns,

@@ -25,6 +25,7 @@ require (
 	github.com/prometheus/client_golang v1.25.0
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/robfig/cron/v3 v3.0.1
+	github.com/stripe/stripe-go/v82 v82.5.1
 	github.com/vanng822/go-premailer v1.39.0
 	golang.org/x/crypto v0.61.0
 	golang.org/x/mod v0.43.0

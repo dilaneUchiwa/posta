@@ -100,6 +100,13 @@ type Config struct {
 	// SESRegion is the AWS region used for identity provisioning and status checks.
 	SESRegion string
 
+	// BillingEnabled turns on Stripe billing (checkout + webhooks).
+	BillingEnabled bool
+	// StripeSecretKey authenticates Stripe API calls; never log it.
+	StripeSecretKey string
+	// StripeWebhookSecret verifies the signature on Stripe webhook deliveries.
+	StripeWebhookSecret string
+
 	WebhookMaxRetries  int
 	WebhookTimeoutSecs int
 	WebhookProxyURL    string
@@ -321,6 +328,9 @@ func New() *Config {
 		SESSNSTopicPrefix:     goutils.Env("POSTA_SES_SNS_TOPIC_PREFIX", ""),
 		SESEnabled:            goutils.EnvBool("POSTA_SES_ENABLED", false),
 		SESRegion:             goutils.Env("POSTA_SES_REGION", ""),
+		BillingEnabled:        goutils.EnvBool("POSTA_BILLING_ENABLED", false),
+		StripeSecretKey:       goutils.Env("POSTA_STRIPE_SECRET_KEY", ""),
+		StripeWebhookSecret:   goutils.Env("POSTA_STRIPE_WEBHOOK_SECRET", ""),
 
 		WebhookMaxRetries:  goutils.EnvInt("POSTA_WEBHOOK_MAX_RETRIES", 3),
 		WebhookTimeoutSecs: goutils.EnvInt("POSTA_WEBHOOK_TIMEOUT_SECS", 10),

@@ -50,6 +50,7 @@ type EmailSendHandler struct {
 	bounceRepo      *repositories.BounceRepository
 	autoSuppress    bool
 	sender          email.Transport
+	usageRepo       *repositories.UsageRepository
 	stamper         *email.Stamper
 	dispatcher      *webhook.Dispatcher
 	blobStore       blob.Store
@@ -77,6 +78,9 @@ func NewEmailSendHandler(
 }
 
 func (h *EmailSendHandler) SetBlobStore(bs blob.Store) { h.blobStore = bs }
+
+// SetUsageRepository enables metered-usage recording on each successful send.
+func (h *EmailSendHandler) SetUsageRepository(u *repositories.UsageRepository) { h.usageRepo = u }
 
 func (h *EmailSendHandler) SetCampaignMessageRepo(r *repositories.CampaignMessageRepository) {
 	h.messageRepo = r
@@ -350,6 +354,9 @@ func (h *EmailSendHandler) ProcessTask(ctx context.Context, t *asynq.Task) error
 	}
 	if h.contactRepo != nil {
 		go h.contactRepo.RecordSent(em.UserID, em.WorkspaceID, recipients)
+	}
+	if h.usageRepo != nil {
+		go func() { _ = h.usageRepo.RecordSent(em.UserID, em.WorkspaceID, len(recipients)) }()
 	}
 	if h.messageRepo != nil {
 		if msg, err := h.messageRepo.FindByEmailID(em.ID); err == nil {
