@@ -197,6 +197,21 @@ func (r *Router) billingRoutes() []okapi.RouteDefinition {
 
 	return []okapi.RouteDefinition{
 		{
+			Method:  http.MethodGet,
+			Path:    "/subscription",
+			Handler: r.h.billing.Subscription,
+			Group:   wsGroup,
+			Summary: "Get active subscription",
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/invoices",
+			Handler: okapi.H(r.h.billing.Invoices),
+			Group:   wsGroup,
+			Summary: "List invoices",
+			Request: &handlers.ListRequest{},
+		},
+		{
 			Method:  http.MethodPost,
 			Path:    "/checkout",
 			Handler: okapi.H(r.h.billing.Checkout),

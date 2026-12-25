@@ -51,6 +51,7 @@ type Limits struct {
 	MonthlyConversationLimit int
 	MaxWorkspaces            int
 	EmailLogRetentionDays    int
+	MonthlyEmailLimit        int
 }
 
 type Service struct {
@@ -214,6 +215,7 @@ func limitsFromPlan(plan *models.Plan) *Limits {
 		MonthlyConversationLimit: plan.MonthlyConversationLimit,
 		MaxWorkspaces:            plan.MaxWorkspaces,
 		EmailLogRetentionDays:    plan.EmailLogRetentionDays,
+		MonthlyEmailLimit:        plan.MonthlyEmailLimit,
 	}
 }
 

@@ -99,6 +99,27 @@ func (h *BillingHandler) Checkout(c *okapi.Context, req *CheckoutRequest) error 
 	return ok(c, CheckoutResponse{URL: url})
 }
 
+// Subscription returns the active subscription for the current workspace.
+func (h *BillingHandler) Subscription(c *okapi.Context) error {
+	scope := getScope(c)
+	sub, err := h.subRepo.FindByWorkspace(scope.WorkspaceID)
+	if err != nil {
+		return ok(c, (*models.Subscription)(nil)) // no subscription yet — not an error
+	}
+	return ok(c, sub)
+}
+
+// Invoices returns billing history for the current workspace.
+func (h *BillingHandler) Invoices(c *okapi.Context, req *ListRequest) error {
+	scope := getScope(c)
+	page, size, offset := normalizePageParams(req.Page, req.Size)
+	invoices, total, err := h.invRepo.FindByScope(scope, size, offset)
+	if err != nil {
+		return c.AbortInternalServerError("failed to load invoices")
+	}
+	return paginated(c, invoices, total, page, size)
+}
+
 // Webhook consumes Stripe events. It is public; trust comes from signature verification.
 func (h *BillingHandler) Webhook(c *okapi.Context) error {
 	payload, err := io.ReadAll(io.LimitReader(c.Request().Body, 1<<20))

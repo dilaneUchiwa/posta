@@ -63,6 +63,12 @@ type PlanLimits struct {
 	DailyRateLimit      int
 	MaxAttachmentSizeMB int
 	MaxBatchSize        int
+	MonthlyEmailLimit   int
+}
+
+// UsageChecker returns the current-month sent count for a workspace.
+type UsageChecker interface {
+	CurrentUsage(workspaceID *uint) (int64, error)
 }
 
 // LinkGenerator stays narrow so the email service does not depend on the tracking package.
@@ -91,6 +97,7 @@ type Service struct {
 	settings         *settings.Provider
 	blobStore        blob.Store
 	planLimits       PlanLimitsProvider
+	usageChecker     UsageChecker
 	linkGen          LinkGenerator
 	devMode          bool
 	onSent           func()
@@ -146,6 +153,10 @@ func (s *Service) SetSettings(sp *settings.Provider) {
 
 func (s *Service) SetPlanLimits(pl PlanLimitsProvider) {
 	s.planLimits = pl
+}
+
+func (s *Service) SetUsageChecker(uc UsageChecker) {
+	s.usageChecker = uc
 }
 
 func (s *Service) SetEnqueuer(eq EmailEnqueuer) {
@@ -576,6 +587,12 @@ func (s *Service) Send(ctx context.Context, userID, apiKeyID uint, workspaceID *
 		pl := s.planLimits.EffectiveLimits(workspaceID)
 		if err := s.limiter.AllowWithLimits(ctx, userEmail, pl.HourlyRateLimit, pl.DailyRateLimit); err != nil {
 			return nil, fmt.Errorf("rate_limit: %w", err)
+		}
+		if pl.MonthlyEmailLimit > 0 && s.usageChecker != nil {
+			used, err := s.usageChecker.CurrentUsage(workspaceID)
+			if err == nil && used >= int64(pl.MonthlyEmailLimit) {
+				return nil, fmt.Errorf("quota_exceeded: monthly email limit of %d reached", pl.MonthlyEmailLimit)
+			}
 		}
 	} else {
 		if err := s.limiter.Allow(ctx, userEmail); err != nil {

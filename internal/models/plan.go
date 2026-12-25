@@ -41,6 +41,8 @@ type Plan struct {
 	MonthlyConversationLimit int       `json:"monthly_conversation_limit" gorm:"default:0"`
 	MaxWorkspaces            int       `json:"max_workspaces" gorm:"default:0"`
 	EmailLogRetentionDays    int       `json:"email_log_retention_days" gorm:"default:0"`
+	// MonthlyEmailLimit caps outbound sends per billing period; 0 is unlimited.
+	MonthlyEmailLimit        int       `json:"monthly_email_limit" gorm:"default:0"`
 	CreatedAt                time.Time `json:"created_at"`
 	UpdatedAt                time.Time `json:"updated_at"`
 }

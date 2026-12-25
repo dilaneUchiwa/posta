@@ -643,6 +643,7 @@ func (a *emailPlanAdapter) EffectiveLimits(workspaceID *uint) *email.PlanLimits 
 		DailyRateLimit:      l.DailyRateLimit,
 		MaxAttachmentSizeMB: l.MaxAttachmentSizeMB,
 		MaxBatchSize:        l.MaxBatchSize,
+		MonthlyEmailLimit:   l.MonthlyEmailLimit,
 	}
 }
 
@@ -740,6 +741,7 @@ func buildEmailService(db *gorm.DB, cfg *config.Config, limiter *ratelimit.Redis
 	)
 	svc.SetSettings(settingsProvider)
 	svc.SetPlanLimits(&emailPlanAdapter{planService})
+	svc.SetUsageChecker(repositories.NewUsageRepository(db))
 	svc.SetVersionRepos(repositories.NewTemplateVersionRepository(db), repositories.NewTemplateLocalizationRepository(db))
 	svc.SetContactRepo(repositories.NewContactRepository(db))
 	svc.SetUnsubscribeListRepo(repositories.NewUnsubscribeListRepository(db))
