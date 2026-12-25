@@ -77,6 +77,17 @@ func (r *DomainRepository) FindByUserIDAndDomain(userID uint, domain string) (*m
 	return &d, nil
 }
 
+// FindByName resolves a domain row by its name alone, used by provider webhooks (SES/SNS)
+// that identify a tenant only by the sending domain. The oldest matching row wins so a
+// stable owner is picked when the same domain exists under several accounts.
+func (r *DomainRepository) FindByName(domain string) (*models.Domain, error) {
+	var d models.Domain
+	if err := r.db.Where("domain = ?", domain).Order("created_at ASC").First(&d).Error; err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
 func (r *DomainRepository) FindByWorkspaceID(workspaceID uint, limit, offset int) ([]models.Domain, int64, error) {
 	var domains []models.Domain
 	var total int64

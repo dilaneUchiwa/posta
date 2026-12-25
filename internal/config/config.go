@@ -90,6 +90,12 @@ type Config struct {
 	// AutoSuppressOnReject suppresses the recipient and stops retrying on a permanent 5xx RCPT TO rejection.
 	AutoSuppressOnReject bool
 
+	// SESSNSVerifySignature verifies the AWS signature on every SNS delivery; disable only
+	// for local testing behind a trusted proxy.
+	SESSNSVerifySignature bool
+	// SESSNSTopicPrefix, when set, rejects SNS deliveries whose TopicArn lacks this prefix.
+	SESSNSTopicPrefix string
+
 	WebhookMaxRetries  int
 	WebhookTimeoutSecs int
 	WebhookProxyURL    string
@@ -306,6 +312,9 @@ func New() *Config {
 		WorkerHealthEnabled:  goutils.EnvBool("POSTA_WORKER_HEALTH_ENABLED", true),
 		WorkerHealthPort:     goutils.EnvInt("POSTA_WORKER_HEALTH_PORT", port),
 		AutoSuppressOnReject: goutils.EnvBool("POSTA_AUTO_SUPPRESS_ON_REJECT", true),
+
+		SESSNSVerifySignature: goutils.EnvBool("POSTA_SES_SNS_VERIFY_SIGNATURE", true),
+		SESSNSTopicPrefix:     goutils.Env("POSTA_SES_SNS_TOPIC_PREFIX", ""),
 
 		WebhookMaxRetries:  goutils.EnvInt("POSTA_WEBHOOK_MAX_RETRIES", 3),
 		WebhookTimeoutSecs: goutils.EnvInt("POSTA_WEBHOOK_TIMEOUT_SECS", 10),

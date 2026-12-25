@@ -116,6 +116,31 @@ func (r *Router) bounceWebhookRoutes() []okapi.RouteDefinition {
 	}
 }
 
+// snsIngestRoutes exposes the public AWS SNS endpoint for SES events. It carries no API
+// key: trust comes from SNS signature verification inside the handler, so the group is
+// deliberately unauthenticated.
+func (r *Router) snsIngestRoutes() []okapi.RouteDefinition {
+	snsGroup := r.v1.Group("/webhooks/ses").WithTagInfo(okapi.GroupTag{
+		Name:        "Webhooks",
+		Description: "AWS SNS endpoint receiving SES bounce, complaint and delivery notifications. Public; authenticated by SNS message signature.",
+	})
+
+	return []okapi.RouteDefinition{
+		{
+			Method:      http.MethodPost,
+			Path:        "/sns",
+			Handler:     r.h.snsIngest.HandleSNS,
+			Group:       snsGroup,
+			Summary:     "SES/SNS notification ingest",
+			Description: "Receive SES event notifications via AWS SNS. Verifies the SNS signature, confirms subscriptions, and suppresses hard bounces and complaints automatically.",
+			Options: []okapi.RouteOption{
+				okapi.DocResponse(400, &dto.ErrorResponseBody{}),
+				okapi.DocResponse(403, &dto.ErrorResponseBody{}),
+			},
+		},
+	}
+}
+
 func (r *Router) trackingAnalyticsRoutes() []okapi.RouteDefinition {
 	wsGroup := r.v1.Group("/workspaces/current", r.mw.auth, r.mw.workspace).WithTagInfo(okapi.GroupTag{
 		Name:        tagCampaigns,

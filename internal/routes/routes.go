@@ -136,6 +136,7 @@ type routerHandlers struct {
 	campaign         *handlers.CampaignHandler
 	tracking         *handlers.TrackingHandler
 	bounceWebhook    *handlers.BounceWebhookHandler
+	snsIngest        *handlers.SNSIngestHandler
 	workspaceData    *handlers.WorkspaceDataHandler
 	plan             *handlers.PlanHandler
 	inbound          *handlers.InboundHandler
@@ -393,6 +394,11 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 
 	r.h.bounceWebhook = handlers.NewBounceWebhookHandler(subscriberRepo, emailRepo, campaignMessageRepo)
 
+	r.h.snsIngest = handlers.NewSNSIngestHandler(
+		domainRepo, suppressionRepo, subscriberRepo,
+		cfg.AutoSuppressOnReject, cfg.SESSNSVerifySignature, cfg.SESSNSTopicPrefix,
+	)
+
 	if cfg.InboundEnabled {
 		inboundEmailRepo := repositories.NewInboundEmailRepository(db)
 		inboundSvc := inbound.NewService(
@@ -634,6 +640,7 @@ func (r *Router) registerRoutes() {
 	r.app.Register(r.trackingRoutes()...)
 	r.app.Register(r.trackingAnalyticsRoutes()...)
 	r.app.Register(r.bounceWebhookRoutes()...)
+	r.app.Register(r.snsIngestRoutes()...)
 	if r.cfg.InboundEnabled && r.h.inbound != nil {
 		r.app.Register(r.inboundWebhookRoutes()...)
 		r.app.Register(r.inboundWorkspaceRoutes()...)
