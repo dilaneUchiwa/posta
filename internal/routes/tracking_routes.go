@@ -214,6 +214,39 @@ func (r *Router) billingRoutes() []okapi.RouteDefinition {
 	}
 }
 
+// deliverabilityRoutes exposes reputation metrics and DMARC aggregate reports.
+func (r *Router) deliverabilityRoutes() []okapi.RouteDefinition {
+	grp := r.v1.Group("/workspaces/current/deliverability", r.mw.auth, r.mw.workspace).WithTagInfo(okapi.GroupTag{
+		Name:        "Deliverability",
+		Description: "Sending reputation (bounce/complaint rates) and DMARC aggregate reports.",
+	})
+	grp.WithBearerAuth()
+
+	return []okapi.RouteDefinition{
+		{
+			Method:  http.MethodGet,
+			Path:    "/reputation",
+			Handler: r.h.deliverability.Reputation,
+			Group:   grp,
+			Summary: "Current reputation (bounce/complaint rates and status)",
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/dmarc/reports",
+			Handler: r.h.deliverability.IngestDMARC,
+			Group:   grp,
+			Summary: "Ingest a DMARC aggregate report (raw or gzipped XML)",
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/dmarc/reports",
+			Handler: okapi.H(r.h.deliverability.ListDMARC),
+			Group:   grp,
+			Summary: "List stored DMARC reports",
+		},
+	}
+}
+
 func (r *Router) trackingAnalyticsRoutes() []okapi.RouteDefinition {
 	wsGroup := r.v1.Group("/workspaces/current", r.mw.auth, r.mw.workspace).WithTagInfo(okapi.GroupTag{
 		Name:        tagCampaigns,

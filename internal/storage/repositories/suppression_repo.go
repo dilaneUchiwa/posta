@@ -22,6 +22,7 @@ package repositories
 import (
 	"net/mail"
 	"strings"
+	"time"
 
 	"github.com/goposta/posta/internal/models"
 	"gorm.io/gorm"
@@ -54,6 +55,16 @@ func (r *SuppressionRepository) Create(suppression *models.Suppression) error {
 func (r *SuppressionRepository) Upsert(suppression *models.Suppression) error {
 	suppression.Email = normalizeEmail(suppression.Email)
 	return r.db.Clauses(clause.OnConflict{DoNothing: true}).Create(suppression).Error
+}
+
+// CountByKindSince counts suppressions of a kind in a workspace created at or after since,
+// the basis for bounce/complaint-rate reputation metrics.
+func (r *SuppressionRepository) CountByKindSince(scope ResourceScope, kind models.SuppressionKind, since time.Time) (int64, error) {
+	var n int64
+	err := ApplyScope(r.db.Model(&models.Suppression{}), scope).
+		Where("kind = ? AND created_at >= ?", kind, since).
+		Count(&n).Error
+	return n, err
 }
 
 func (r *SuppressionRepository) Delete(scope ResourceScope, email string, listID *uint) error {

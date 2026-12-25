@@ -141,6 +141,7 @@ type routerHandlers struct {
 	snsIngest        *handlers.SNSIngestHandler
 	sandbox          *handlers.SandboxHandler
 	billing          *handlers.BillingHandler
+	deliverability   *handlers.DeliverabilityHandler
 	workspaceData    *handlers.WorkspaceDataHandler
 	plan             *handlers.PlanHandler
 	inbound          *handlers.InboundHandler
@@ -417,6 +418,12 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	r.h.sandbox = handlers.NewSandboxHandler(sandboxRepo)
 	email.SetSandboxTransport(email.NewSandboxSender(sandboxRepo))
 
+	r.h.deliverability = handlers.NewDeliverabilityHandler(
+		repositories.NewUsageRepository(db),
+		suppressionRepo,
+		repositories.NewDMARCRepository(db),
+	)
+
 	if cfg.BillingEnabled && cfg.StripeSecretKey != "" {
 		billingClient := billing.New(cfg.StripeSecretKey, cfg.StripeWebhookSecret)
 		r.h.billing = handlers.NewBillingHandler(
@@ -671,6 +678,7 @@ func (r *Router) registerRoutes() {
 	r.app.Register(r.bounceWebhookRoutes()...)
 	r.app.Register(r.snsIngestRoutes()...)
 	r.app.Register(r.sandboxRoutes()...)
+	r.app.Register(r.deliverabilityRoutes()...)
 	if r.h.billing != nil {
 		r.app.Register(r.billingRoutes()...)
 	}

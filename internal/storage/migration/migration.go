@@ -55,6 +55,7 @@ func Run(db *gorm.DB) error {
 		&models.Subscription{},
 		&models.Invoice{},
 		&models.UsageRecord{},
+		&models.DMARCReport{},
 		&models.Server{},
 		&models.Webhook{},
 		&models.Domain{},
