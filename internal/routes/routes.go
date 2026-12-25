@@ -47,6 +47,7 @@ import (
 	"github.com/goposta/posta/internal/services/ratelimit"
 	"github.com/goposta/posta/internal/services/realtime"
 	"github.com/goposta/posta/internal/services/seeder"
+	"github.com/goposta/posta/internal/services/sesidentity"
 	sessionpkg "github.com/goposta/posta/internal/services/session"
 	"github.com/goposta/posta/internal/services/settings"
 	"github.com/goposta/posta/internal/services/smtprelay"
@@ -319,6 +320,14 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	r.h.apiKey.SetQuota(planService, db)
 	r.h.domain.SetQuota(planService, db)
 	r.h.smtp.SetQuota(planService, db)
+
+	if cfg.SESEnabled {
+		if sesID, err := sesidentity.New(cfg.SESRegion); err != nil {
+			logger.Error("SES identity service init failed; DKIM provisioning disabled", "err", err)
+		} else {
+			r.h.domain.SetSESProvisioner(sesID)
+		}
+	}
 
 	var notif *notification.Service
 	if len(notifier) > 0 && notifier[0] != nil {

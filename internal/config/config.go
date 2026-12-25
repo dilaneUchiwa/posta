@@ -95,6 +95,10 @@ type Config struct {
 	SESSNSVerifySignature bool
 	// SESSNSTopicPrefix, when set, rejects SNS deliveries whose TopicArn lacks this prefix.
 	SESSNSTopicPrefix string
+	// SESEnabled turns on SES identity provisioning (Easy DKIM) when a domain is added.
+	SESEnabled bool
+	// SESRegion is the AWS region used for identity provisioning and status checks.
+	SESRegion string
 
 	WebhookMaxRetries  int
 	WebhookTimeoutSecs int
@@ -315,6 +319,8 @@ func New() *Config {
 
 		SESSNSVerifySignature: goutils.EnvBool("POSTA_SES_SNS_VERIFY_SIGNATURE", true),
 		SESSNSTopicPrefix:     goutils.Env("POSTA_SES_SNS_TOPIC_PREFIX", ""),
+		SESEnabled:            goutils.EnvBool("POSTA_SES_ENABLED", false),
+		SESRegion:             goutils.Env("POSTA_SES_REGION", ""),
 
 		WebhookMaxRetries:  goutils.EnvInt("POSTA_WEBHOOK_MAX_RETRIES", 3),
 		WebhookTimeoutSecs: goutils.EnvInt("POSTA_WEBHOOK_TIMEOUT_SECS", 10),

@@ -76,6 +76,23 @@ func RequiredRecords(d *models.Domain) *DNSRecords {
 	}
 }
 
+// SESDKIMRecords returns the three CNAME records SES Easy DKIM requires, one per token.
+// Empty when the domain has no SES tokens (SES provisioning disabled).
+func SESDKIMRecords(d *models.Domain) []DNSRecord {
+	records := make([]DNSRecord, 0, len(d.SESDKIMTokens))
+	for _, token := range d.SESDKIMTokens {
+		if token == "" {
+			continue
+		}
+		records = append(records, DNSRecord{
+			Type:  "CNAME",
+			Host:  token + "._domainkey." + d.Domain,
+			Value: token + ".dkim.amazonses.com",
+		})
+	}
+	return records
+}
+
 func Verify(d *models.Domain) (*VerificationResult, error) {
 	result := &VerificationResult{}
 

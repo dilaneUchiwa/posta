@@ -19,7 +19,11 @@
 
 package models
 
-import "time"
+import (
+	"time"
+
+	"github.com/lib/pq"
+)
 
 type Domain struct {
 	ID                uint      `json:"id" gorm:"primaryKey"`
@@ -32,6 +36,12 @@ type Domain struct {
 	DMARCVerified     bool      `json:"dmarc_verified" gorm:"default:false"`
 	VerificationToken string    `json:"verification_token" gorm:"not null"`
 	CreatedAt         time.Time `json:"created_at"`
+
+	// SESDKIMTokens holds the three Easy DKIM selectors returned by SES at identity
+	// creation; empty when SES provisioning is off. Each yields one CNAME record.
+	SESDKIMTokens pq.StringArray `json:"ses_dkim_tokens,omitempty" gorm:"type:text[]"`
+	// SESIdentityStatus mirrors the SES verification status (Pending/Success/Failed).
+	SESIdentityStatus string `json:"ses_identity_status,omitempty"`
 
 	User User `json:"-" gorm:"foreignKey:UserID"`
 }

@@ -20,20 +20,30 @@
 package handlers
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 
 	"github.com/goposta/posta/internal/models"
 	"github.com/goposta/posta/internal/services/domain"
+	"github.com/goposta/posta/internal/services/sesidentity"
 	"github.com/goposta/posta/internal/storage/repositories"
+	"github.com/jkaninda/logger"
 	"github.com/jkaninda/okapi"
 	"gorm.io/gorm"
 )
 
+// SESProvisioner provisions an SES identity (Easy DKIM) for a domain. Optional: left nil
+// when SES is disabled.
+type SESProvisioner interface {
+	CreateIdentity(ctx context.Context, domain string) (*sesidentity.Identity, error)
+}
+
 type DomainHandler struct {
-	repo  *repositories.DomainRepository
-	quota QuotaChecker
-	db    *gorm.DB
+	repo           *repositories.DomainRepository
+	quota          QuotaChecker
+	db             *gorm.DB
+	sesProvisioner SESProvisioner
 }
 type CreateDomainRequest struct {
 	Body struct {
@@ -42,7 +52,8 @@ type CreateDomainRequest struct {
 }
 type DomainWithRecords struct {
 	models.Domain
-	DNSRecords *domain.DNSRecords `json:"dns_records"`
+	DNSRecords     *domain.DNSRecords `json:"dns_records"`
+	SESDKIMRecords []domain.DNSRecord `json:"ses_dkim_records,omitempty"`
 }
 type GetDomainRequest struct {
 	ID int `param:"id"`
@@ -61,6 +72,27 @@ func NewDomainHandler(repo *repositories.DomainRepository) *DomainHandler {
 func (h *DomainHandler) SetQuota(q QuotaChecker, db *gorm.DB) {
 	h.quota = q
 	h.db = db
+}
+
+// SetSESProvisioner enables SES Easy DKIM provisioning on domain creation.
+func (h *DomainHandler) SetSESProvisioner(p SESProvisioner) { h.sesProvisioner = p }
+
+// provisionSES registers the SES identity and persists its DKIM tokens. Failures are
+// logged but never block domain creation — the domain is still usable over SMTP.
+func (h *DomainHandler) provisionSES(d *models.Domain) {
+	if h.sesProvisioner == nil {
+		return
+	}
+	id, err := h.sesProvisioner.CreateIdentity(context.Background(), d.Domain)
+	if err != nil {
+		logger.Error("SES identity provisioning failed", "domain", d.Domain, "err", err)
+		return
+	}
+	d.SESDKIMTokens = id.DKIMTokens
+	d.SESIdentityStatus = string(id.Status)
+	if err := h.repo.Update(d); err != nil {
+		logger.Error("persist SES DKIM tokens failed", "domain", d.Domain, "err", err)
+	}
 }
 
 func (h *DomainHandler) Create(c *okapi.Context, req *CreateDomainRequest) error {
@@ -91,9 +123,12 @@ func (h *DomainHandler) Create(c *okapi.Context, req *CreateDomainRequest) error
 		return c.AbortConflict("domain already exists")
 	}
 
+	h.provisionSES(d)
+
 	return created(c, DomainWithRecords{
-		Domain:     *d,
-		DNSRecords: domain.RequiredRecords(d),
+		Domain:         *d,
+		DNSRecords:     domain.RequiredRecords(d),
+		SESDKIMRecords: domain.SESDKIMRecords(d),
 	})
 }
 
