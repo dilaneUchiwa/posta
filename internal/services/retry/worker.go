@@ -38,7 +38,7 @@ import (
 type Worker struct {
 	emailRepo  *repositories.EmailRepository
 	smtpRepo   *repositories.SMTPRepository
-	sender     *email.SMTPSender
+	sender     email.Transport
 	dispatcher *webhook.Dispatcher
 	enqueuer   Enqueuer
 	interval   time.Duration
@@ -58,7 +58,7 @@ func NewWorker(
 	return &Worker{
 		emailRepo:  emailRepo,
 		smtpRepo:   smtpRepo,
-		sender:     email.NewSMTPSender(),
+		sender:     email.NewDispatcher(email.NewSMTPSender(), email.NewSESSender(), nil),
 		dispatcher: dispatcher,
 		interval:   interval,
 		stop:       make(chan struct{}),

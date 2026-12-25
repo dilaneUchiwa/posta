@@ -49,7 +49,7 @@ type EmailSendHandler struct {
 	suppressionRepo *repositories.SuppressionRepository
 	bounceRepo      *repositories.BounceRepository
 	autoSuppress    bool
-	sender          *email.SMTPSender
+	sender          email.Transport
 	stamper         *email.Stamper
 	dispatcher      *webhook.Dispatcher
 	blobStore       blob.Store
@@ -71,7 +71,7 @@ func NewEmailSendHandler(
 		serverRepo:  serverRepo,
 		domainRepo:  domainRepo,
 		contactRepo: contactRepo,
-		sender:      email.NewSMTPSender(),
+		sender:      email.NewDispatcher(email.NewSMTPSender(), email.NewSESSender(), nil),
 		dispatcher:  dispatcher,
 	}
 }

@@ -77,7 +77,7 @@ type Service struct {
 	smtpCfg         config.SystemSMTPConfig
 	appName         string
 	appURL          string
-	sender          *email.SMTPSender
+	sender          email.Transport
 	userRepo        *repositories.UserRepository
 	userSettingRepo *repositories.UserSettingRepository
 	workspaceRepo   *repositories.WorkspaceRepository
@@ -96,7 +96,7 @@ func NewService(
 		smtpCfg:         smtpCfg,
 		appName:         appName,
 		appURL:          appURL,
-		sender:          email.NewSMTPSender(),
+		sender:          email.NewDispatcher(email.NewSMTPSender(), email.NewSESSender(), nil),
 		userRepo:        userRepo,
 		userSettingRepo: userSettingRepo,
 		workspaceRepo:   workspaceRepo,
