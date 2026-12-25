@@ -141,6 +141,46 @@ func (r *Router) snsIngestRoutes() []okapi.RouteDefinition {
 	}
 }
 
+// sandboxRoutes exposes the testing inbox for the active workspace.
+func (r *Router) sandboxRoutes() []okapi.RouteDefinition {
+	grp := r.v1.Group("/workspaces/current/sandbox", r.mw.auth, r.mw.workspace).WithTagInfo(okapi.GroupTag{
+		Name:        "Sandbox",
+		Description: "Testing inbox — emails captured by a sandbox-typed server, never delivered.",
+	})
+	grp.WithBearerAuth()
+
+	return []okapi.RouteDefinition{
+		{
+			Method:  http.MethodGet,
+			Path:    "/messages",
+			Handler: okapi.H(r.h.sandbox.List),
+			Group:   grp,
+			Summary: "List captured messages",
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/messages/{id}",
+			Handler: okapi.H(r.h.sandbox.Get),
+			Group:   grp,
+			Summary: "Get a captured message (preview, raw, headers, spam score)",
+		},
+		{
+			Method:  http.MethodDelete,
+			Path:    "/messages/{id}",
+			Handler: okapi.H(r.h.sandbox.Delete),
+			Group:   grp,
+			Summary: "Delete a captured message",
+		},
+		{
+			Method:  http.MethodDelete,
+			Path:    "/messages",
+			Handler: r.h.sandbox.Clear,
+			Group:   grp,
+			Summary: "Clear the testing inbox",
+		},
+	}
+}
+
 func (r *Router) trackingAnalyticsRoutes() []okapi.RouteDefinition {
 	wsGroup := r.v1.Group("/workspaces/current", r.mw.auth, r.mw.workspace).WithTagInfo(okapi.GroupTag{
 		Name:        tagCampaigns,

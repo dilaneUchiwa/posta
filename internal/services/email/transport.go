@@ -19,7 +19,29 @@
 
 package email
 
-import "github.com/goposta/posta/internal/models"
+import (
+	"fmt"
+
+	"github.com/goposta/posta/internal/models"
+)
+
+// defaultSandbox lets a single startup wiring point register the sandbox backend without
+// threading it through every send-pipeline constructor. A Dispatcher with no explicit
+// sandbox falls back to this.
+var defaultSandbox Transport
+
+// SetSandboxTransport registers the process-wide sandbox capture backend. Call once at
+// startup.
+func SetSandboxTransport(t Transport) { defaultSandbox = t }
+
+// errTransport fails closed: it is returned for a sandbox-typed server when no sandbox
+// backend is configured, so a test message is never delivered for real.
+type errTransport struct{ msg string }
+
+func (e errTransport) Send(*models.SMTPServer, string, []string, string, string, string,
+	[]models.Attachment, map[string]string, string, string, bool) error {
+	return fmt.Errorf("%s", e.msg)
+}
 
 // Transport is the single send contract shared by every delivery backend (SMTP, SES,
 // sandbox). Its signature is identical to SMTPSender.Send so the existing sender already
@@ -60,6 +82,11 @@ func (d *Dispatcher) transportFor(server *models.SMTPServer) Transport {
 			if d.sandbox != nil {
 				return d.sandbox
 			}
+			if defaultSandbox != nil {
+				return defaultSandbox
+			}
+			// Fail closed: never fall back to a real send for a sandbox server.
+			return errTransport{msg: "sandbox transport not configured"}
 		}
 	}
 	return d.smtp

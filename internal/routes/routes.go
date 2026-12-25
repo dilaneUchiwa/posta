@@ -138,6 +138,7 @@ type routerHandlers struct {
 	tracking         *handlers.TrackingHandler
 	bounceWebhook    *handlers.BounceWebhookHandler
 	snsIngest        *handlers.SNSIngestHandler
+	sandbox          *handlers.SandboxHandler
 	workspaceData    *handlers.WorkspaceDataHandler
 	plan             *handlers.PlanHandler
 	inbound          *handlers.InboundHandler
@@ -408,6 +409,12 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		cfg.AutoSuppressOnReject, cfg.SESSNSVerifySignature, cfg.SESSNSTopicPrefix,
 	)
 
+	// Sandbox testing inbox: register the capture backend once, process-wide, so any
+	// sandbox-typed server routes to it via the Dispatcher.
+	sandboxRepo := repositories.NewSandboxRepository(db)
+	r.h.sandbox = handlers.NewSandboxHandler(sandboxRepo)
+	email.SetSandboxTransport(email.NewSandboxSender(sandboxRepo))
+
 	if cfg.InboundEnabled {
 		inboundEmailRepo := repositories.NewInboundEmailRepository(db)
 		inboundSvc := inbound.NewService(
@@ -650,6 +657,7 @@ func (r *Router) registerRoutes() {
 	r.app.Register(r.trackingAnalyticsRoutes()...)
 	r.app.Register(r.bounceWebhookRoutes()...)
 	r.app.Register(r.snsIngestRoutes()...)
+	r.app.Register(r.sandboxRoutes()...)
 	if r.cfg.InboundEnabled && r.h.inbound != nil {
 		r.app.Register(r.inboundWebhookRoutes()...)
 		r.app.Register(r.inboundWorkspaceRoutes()...)

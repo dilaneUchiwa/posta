@@ -51,6 +51,7 @@ func Run(db *gorm.DB) error {
 		&models.Language{},
 		&models.SMTPServer{},
 		&models.SMTPServerDailyStat{},
+		&models.SandboxMessage{},
 		&models.Server{},
 		&models.Webhook{},
 		&models.Domain{},
